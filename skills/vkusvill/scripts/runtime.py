@@ -4,7 +4,7 @@ import re
 import subprocess
 from pathlib import Path
 
-REVISION = "d6c72c092ae85ce9ab775209a4da162e96c207fe"
+REVISION = "add8e4f4bab9f07f2925aeabfa607474f1f32864"
 SOURCE = f"git+https://github.com/SergeySdv/vkusvill-hermes.git@{REVISION}"
 ENVIRONMENT_ALLOWLIST = (
     "PATH",
