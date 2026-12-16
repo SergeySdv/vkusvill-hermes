@@ -109,6 +109,7 @@
             "slug",
             "description",
             "price",
+            "available_quantity",
             "unit",
             "weight",
             "rating",
@@ -179,9 +180,14 @@
               "minimum": 0.01,
               "maximum": 40
             }
-          }
+          },
+          "required": [
+            "id",
+            "q"
+          ]
         },
-        "maxItems": 30
+        "maxItems": 100,
+        "minItems": 1
       }
     },
     "required": [
@@ -242,42 +248,50 @@
         "enum": [
           "popularity",
           "new"
-        ]
+        ],
+        "default": "popularity"
       },
       "page": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 99999
+        "maximum": 99999,
+        "default": 1
       },
       "q": {
         "type": "string",
         "minLength": 0,
-        "maxLength": 255
+        "maxLength": 255,
+        "default": ""
       },
       "id_feature_filter": {
         "type": "integer",
         "minimum": 0,
-        "maximum": 999999999
+        "maximum": 999999999,
+        "default": 0
       },
       "id_cooking_time_filter": {
         "type": "integer",
         "minimum": 0,
-        "maximum": 999999999
+        "maximum": 999999999,
+        "default": 0
       },
       "id_cooking_method_filter": {
         "type": "integer",
         "minimum": 0,
-        "maximum": 999999999
+        "maximum": 999999999,
+        "default": 0
       },
       "id_complexity_filter": {
         "type": "integer",
         "minimum": 0,
-        "maximum": 999999999
+        "maximum": 999999999,
+        "default": 0
       },
       "id_category_filter": {
         "type": "integer",
         "minimum": 0,
-        "maximum": 999999999
+        "maximum": 999999999,
+        "default": 0
       },
       "id_exclude_allergens_filter": {
         "type": "array",
@@ -285,19 +299,9 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 999999999
-        }
+        },
+        "default": []
       }
-    },
-    "required": [
-      "sort",
-      "page",
-      "q",
-      "id_feature_filter",
-      "id_cooking_time_filter",
-      "id_cooking_method_filter",
-      "id_complexity_filter",
-      "id_category_filter",
-      "id_exclude_allergens_filter"
-    ]
+    }
   }
 }
