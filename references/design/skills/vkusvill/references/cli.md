@@ -30,7 +30,7 @@
 | recipe search TEXT --page N | vkusvill_recipes |
 | shop search TEXT --page N | vkusvill_shops |
 | orders list --page N | vkusvill_orders_history |
-| favorite show | vkusvill_product_lp |
+| favorite show | vkusvill_get_loved_product |
 | basket link NAME --checked-hash HASH | vkusvill_cart_link_create |
 
 CLI-аргументы НЕ являются документацией параметров MCP. Точное преобразование реализуется после tools/list. Недоступный инструмент возвращает UNSUPPORTED_CAPABILITY.

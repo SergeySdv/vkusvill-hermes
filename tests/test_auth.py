@@ -321,7 +321,7 @@ def test_lock_serializes_sessions(auth_home):
 
 
 @pytest.mark.parametrize("status_code", [200, 401, 503, "malformed"])
-@pytest.mark.parametrize("tool", ["vkusvill_product_lp", "vkusvill_discounts_personal"])
+@pytest.mark.parametrize("tool", ["vkusvill_get_loved_product", "vkusvill_discounts_personal"])
 def test_authenticated_mcp_sdk_transport(auth_home, monkeypatch, status_code, tool):
     seed(auth_home)
     provider = MCPProvider()
@@ -406,7 +406,7 @@ def test_changed_session_blocks_mcp_before_network(auth_home):
     provider = MCPProvider()
     seed(auth_home)
     with pytest.raises(VVError) as raised:
-        PROVIDER_BATCH(provider, [("vkusvill_product_lp", {})])
+        PROVIDER_BATCH(provider, [("vkusvill_get_loved_product", {})])
     assert raised.value.code == Code.REVIEW_REQUIRED
 
 

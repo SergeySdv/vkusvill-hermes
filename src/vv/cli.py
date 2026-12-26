@@ -317,7 +317,7 @@ def check(
     emit(
         application().check(name, refresh),
         warnings=[
-            "PUBLIC_CATALOG: inspect blocking checks; stock and final delivery price are unknown."
+            "Check stock and fulfillment findings. Confirm address and final cost at checkout."
             if refresh
             else "LOCAL_ONLY: use --refresh before requesting a link."
         ],

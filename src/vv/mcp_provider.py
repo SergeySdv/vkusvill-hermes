@@ -13,8 +13,10 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import McpError
 from mcp.types import CallToolResult
+from pydantic import TypeAdapter
 
 from vv.auth import AuthStore, credentials, is_public_context
+from vv.availability import context_info, stock_fields
 from vv.errors import Code, VVError
 from vv.models import CartPayload, ProductSnapshot, Request
 from vv.normalize import normalize_product
@@ -30,7 +32,7 @@ TOOLS = {
     "recipes": "vkusvill_recipes",
     "shops": "vkusvill_shops",
     "orders": "vkusvill_orders_history",
-    "favorite": "vkusvill_product_lp",
+    "favorite": "vkusvill_get_loved_product",
     "personal": "vkusvill_discounts_personal",
 }
 
@@ -276,11 +278,16 @@ class MCPProvider:
             raise VVError(Code.SCHEMA_CHANGED, "Expected provider items and pagination metadata.")
         return data
 
+    def _product(self, data, meta=None):
+        return normalize_product(
+            data, authenticated=not is_public_context(self.auth_context), meta=meta
+        )
+
     def barcode(self, barcode: str) -> dict:
         if not isinstance(barcode, str) or re.fullmatch(r"[0-9]{13}", barcode) is None:
             raise VVError(Code.INVALID_INPUT, "Barcode must contain exactly 13 ASCII digits.")
         data = self.read_tool("barcode", {"barcode": barcode})
-        return normalize_product(data).model_dump(mode="json")
+        return self._product(data).model_dump(mode="json")
 
     def discounts(
         self, page: int = 1, sort: str = "popularity", kind: str = "card", vvonly: int = 1
@@ -311,7 +318,43 @@ class MCPProvider:
         return self.read_tool("orders", {"page": page}, paginated=True)
 
     def favorite(self) -> dict:
-        return self.read_tool("favorite", {})
+        data = self.read_tool("favorite", {})
+        if "items" not in data:
+            if "products" in data or "product" in data:
+                return data
+            raise VVError(Code.SCHEMA_CHANGED, "Unknown loved product response.")
+        items, meta = data["items"], data.get("meta")
+        if (
+            not isinstance(items, list)
+            or not isinstance(meta, dict)
+            or meta.get("personalized") is False
+            or "product" in data
+            or "products" in data
+        ):
+            raise VVError(Code.SCHEMA_CHANGED, "Invalid loved product response.")
+        if not items:
+            return {"product": None}
+        products = []
+        for item in items:
+            if (
+                not isinstance(item, dict)
+                or not isinstance(item.get("name"), str)
+                or not item["name"].strip()
+            ):
+                raise VVError(Code.SCHEMA_CHANGED, "Invalid loved product.")
+            product = {
+                k: v
+                for k, v in item.items()
+                if k not in {"meta", "available_quantity", "availability_context", "availability"}
+            }
+            if not is_public_context(self.auth_context):
+                product.update(
+                    TypeAdapter(dict).dump_python(
+                        stock_fields(item, item.get("meta", meta)), mode="json"
+                    )
+                )
+            products.append(product)
+        return {"products": products}
 
     def personal_discounts(self, confirm: bool = False) -> dict:
         if not confirm:
@@ -330,9 +373,16 @@ class MCPProvider:
         )[0]
         if not isinstance(data.get("items"), list) or not isinstance(data.get("meta"), dict):
             raise VVError(Code.SCHEMA_CHANGED, "Search response shape changed.")
+        meta = dict(data["meta"])
+        meta.pop("availability_context", None)
+        if not is_public_context(self.auth_context) and (ctx := context_info(data["meta"])):
+            meta["availability_context"] = ctx.model_dump(mode="json")
         return {
-            "items": [normalize_product(item).model_dump(mode="json") for item in data["items"]],
-            "meta": data["meta"],
+            "items": [
+                self._product(item, data.get("meta")).model_dump(mode="json")
+                for item in data["items"]
+            ],
+            "meta": meta,
         }
 
     def get(self, product_id: int) -> dict:
@@ -340,7 +390,7 @@ class MCPProvider:
 
     def products(self, identifiers: list[int]) -> list[ProductSnapshot]:
         data = self.batch([(TOOLS["get"], {"id": identifier}) for identifier in identifiers])
-        snapshots = [normalize_product(item) for item in data]
+        snapshots = [self._product(item) for item in data]
         if [item.product_id for item in snapshots] != identifiers:
             raise VVError(Code.SCHEMA_CHANGED, "Provider returned an unexpected product id.")
         return snapshots
@@ -351,7 +401,10 @@ class MCPProvider:
             raise VVError(Code.SCHEMA_CHANGED, "Analogs response shape changed.")
         return {
             "product_id": product_id,
-            "items": [normalize_product(item).model_dump(mode="json") for item in data["products"]],
+            "items": [
+                self._product(item, data.get("meta")).model_dump(mode="json")
+                for item in data["products"]
+            ],
         }
 
     def refresh(self, request: Request) -> list[ProductSnapshot]:

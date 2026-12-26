@@ -3,6 +3,7 @@ from decimal import Decimal, localcontext
 
 from pydantic import ValidationError
 
+from vv.availability import MAX_STOCK_AGE, basket_stock, timestamp
 from vv.errors import Code, VVError
 from vv.models import CartPayload, Finding, ProductSnapshot, Report, Request, Status
 
@@ -111,10 +112,16 @@ def _live_report(request: Request, products: list[ProductSnapshot]) -> Report:
     if budget is not None and goods_total is not None and goods_total > Decimal(budget):
         budget_status = Status.FAIL
     now = time.time()
+    common, short, stock_checks = basket_stock(products, quantities, request.constraints)
+    deadlines = [now + CHECK_TTL_SECONDS]
+    if common:
+        deadlines.append(timestamp(common.checked_at) + MAX_STOCK_AGE)
     return Report(
         scope="public_live",
         checked_at=now,
-        expires_at=now + CHECK_TTL_SECONDS,
+        expires_at=min(deadlines),
+        availability_context=common,
+        insufficient_product_ids=short,
         goods_total=goods_total,
         products=products,
         payload=payload,
@@ -126,7 +133,7 @@ def _live_report(request: Request, products: list[ProductSnapshot]) -> Report:
             ),
             "budget": Finding(
                 status=budget_status,
-                evidence="Public goods estimate in RUB; delivery and regional prices unverified.",
+                evidence="Goods estimate in RUB. Delivery costs and final prices unverified.",
                 blocking=budget is not None,
             ),
             "hard_exclusions": Finding(
@@ -134,11 +141,7 @@ def _live_report(request: Request, products: list[ProductSnapshot]) -> Report:
                 evidence="Missing ingredient text does not establish safety.",
                 blocking=bool(exclusions),
             ),
-            "availability": Finding(
-                status=Status.UNKNOWN,
-                evidence="Public catalog has no verified delivery address or stock.",
-                blocking=request.constraints.require_availability,
-            ),
+            **stock_checks,
         },
     )
 
@@ -147,4 +150,8 @@ def comparable_report(report: Report) -> dict:
     value = report.model_dump(mode="json", exclude={"checked_at", "expires_at"})
     for product in value["products"]:
         product.pop("retrieved_at", None)
+    # A new check time alone should not invalidate unchanged conditions.
+    for record in [value, *value["products"]]:
+        if ctx := record.get("availability_context"):
+            ctx.pop("checked_at", None)
     return value

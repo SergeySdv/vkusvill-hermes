@@ -2,6 +2,7 @@ import html
 import re
 import time
 
+from vv.availability import stock_fields
 from vv.errors import Code, VVError
 from vv.models import ProductSnapshot
 
@@ -10,7 +11,7 @@ def plain(value: str) -> str:
     return html.unescape(re.sub(r"<[^>]*>", " ", value)).strip()
 
 
-def normalize_product(data: dict) -> ProductSnapshot:
+def normalize_product(data: dict, *, authenticated=False, meta=None) -> ProductSnapshot:
     try:
         properties = data.get("properties") or []
         if not isinstance(properties, list):
@@ -32,6 +33,7 @@ def normalize_product(data: dict) -> ProductSnapshot:
             composition=attributes.get("Состав"),
             allergens=attributes.get("Аллергены по производителям"),
             retrieved_at=time.time(),
+            **(stock_fields(data, data.get("meta", meta)) if authenticated else {}),
         )
     except (KeyError, TypeError, ValueError, AttributeError):
         raise VVError(

@@ -232,7 +232,7 @@
       }
     }
   },
-  "vkusvill_product_lp": {
+  "vkusvill_get_loved_product": {
     "type": "object",
     "properties": {}
   },

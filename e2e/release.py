@@ -166,7 +166,7 @@ def run_gate(output: Path) -> dict:
                 "vkusvill_recipes",
                 "vkusvill_shops",
                 "vkusvill_orders_history",
-                "vkusvill_product_lp",
+                "vkusvill_get_loved_product",
             }.issubset({event["name"] for event in read_journal(fixture["journal"])}),
             "Commands did not reach all six MCP tools",
         )

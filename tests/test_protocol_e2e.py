@@ -23,7 +23,7 @@ def test_observed_empty_account_shapes_over_real_mcp(protocol):
     assert favorite["data"] == {"product": None}
     assert [event["name"] for event in read_journal(protocol["journal"])] == [
         "vkusvill_orders_history",
-        "vkusvill_product_lp",
+        "vkusvill_get_loved_product",
     ]
 
 
@@ -42,7 +42,7 @@ def test_selected_favorite_array_over_real_mcp(protocol):
         ]
     }
     assert [event["name"] for event in read_journal(protocol["journal"])] == [
-        "vkusvill_product_lp",
+        "vkusvill_get_loved_product",
     ]
 
 

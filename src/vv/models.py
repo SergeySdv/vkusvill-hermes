@@ -35,6 +35,7 @@ class Item(Model):
 
 class Constraints(Model):
     require_availability: bool = False
+    required_fulfillment: Literal["delivery", "pickup"] | None = None
     currency: Literal["RUB"] = "RUB"
     max_goods_total: Money | None = None
     hard_exclusions: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
@@ -86,6 +87,26 @@ class Finding(Model):
     blocking: bool = True
 
 
+class WithinSlot(Model):
+    type: Literal["within"]
+    duration_minutes: Annotated[StrictInt, Field(gt=0)]
+
+
+class IntervalSlot(Model):
+    type: Literal["interval"]
+    start: str
+    end: str
+
+
+class AvailabilityContext(Model):
+    status: Literal["resolved"]
+    checked_at: str
+    fulfillment_type: Literal["delivery", "pickup"] | None = None
+    express: bool | None = None
+    date: str | None = None
+    slot: WithinSlot | IntervalSlot | None = None
+
+
 class ProductSnapshot(Model):
     product_id: PositiveID
     xml_id: PositiveID | None = None
@@ -96,7 +117,9 @@ class ProductSnapshot(Model):
     unit: str
     composition: str | None = None
     allergens: str | None = None
-    availability: Literal["unknown"] = "unknown"
+    availability: Literal["unknown", "available", "unavailable"] = "unknown"
+    available_quantity: Annotated[Decimal, Field(ge=0)] | None = None
+    availability_context: AvailabilityContext | None = None
     source: Literal["https://mcp.vkusvill.ru/mcp"] = "https://mcp.vkusvill.ru/mcp"
     retrieved_at: float
 
@@ -106,6 +129,8 @@ class Report(Model):
     checked_at: float
     expires_at: float
     catalog_scope: Literal["unverified"] = "unverified"
+    availability_context: AvailabilityContext | None = None
+    insufficient_product_ids: list[int] = Field(default_factory=list)
     goods_total: Decimal | None = None
     checks: dict[str, Finding]
     products: list[ProductSnapshot] = Field(default_factory=list)

@@ -74,7 +74,7 @@ def create_app(control: Path, journal: Path):
             }
             if configured.get("legacy_products"):
                 product["xml_id"] = 901
-            if configured.get("selected_favorite") and name == "vkusvill_product_lp":
+            if configured.get("selected_favorite") and name == "vkusvill_get_loved_product":
                 data = [
                     {
                         "id": "synthetic-123",
@@ -85,13 +85,16 @@ def create_app(control: Path, journal: Path):
                 ]
             elif configured.get("empty_account") and name == "vkusvill_orders_history":
                 data = {"orders": [], "meta": {"page": arguments.get("page", 1)}}
-            elif configured.get("empty_account") and name == "vkusvill_product_lp":
-                data = []
+            elif configured.get("empty_account") and name == "vkusvill_get_loved_product":
+                data = {
+                    "items": [],
+                    "meta": {"personalized": True, "availability_context": {"status": "unknow"}},
+                }
             elif name in ("vkusvill_products_search", "vkusvill_products_discount"):
                 data = {"items": [product], "meta": {"total": 1}}
             elif name == "vkusvill_product_barcode":
                 data = product
-            elif name in ("vkusvill_product_lp", "vkusvill_discounts_personal"):
+            elif name in ("vkusvill_get_loved_product", "vkusvill_discounts_personal"):
                 data = {"product": product}
             elif name in ("vkusvill_shops", "vkusvill_recipes", "vkusvill_orders_history"):
                 data = {
