@@ -30,10 +30,16 @@ baskets require refresh. Equal legacy xml_ids never merge different product ids.
 Search no longer advertises xml_id. Orders retain provider products and timestamps;
 personal discounts are returned as provider data, not invented normalized records.
 
-Provider schema currently says cart maxItems=30, while its own description says
-1–20. The application keeps the stricter 20-item contract. The link parser accepts
-only HTTPS vkusvill.ru / www.vkusvill.ru root URLs with a numeric share_basket
-query parameter. URLs are not followed automatically.
+The provider input schema allows 100 cart lines. The application limits
+payloads to 20. Cart creation accepts data.link or data.url. Conflicting
+fields or an unusable URL after submission mean OUTCOME_UNKNOWN. Never retry
+or recreate that basket. The error names the failed check without printing
+the URL. Only HTTPS links on vkusvill.ru or www.vkusvill.ru are accepted:
+the legacy numeric share_basket query at the root or the mobile basket
+route with the bare basket flag and a share token. Return the original
+string without following it or rewriting the query.
+See the [official QR example](https://github.com/vkustech/vkusvill-cli/blob/72ceba356dd1fc45063a7c54f571eb609e8858f5/test/qr-check.mjs)
+and [cart response handling](https://github.com/vkustech/vkusvill-cli/blob/72ceba356dd1fc45063a7c54f571eb609e8858f5/src/api.js).
 
 Availability in a public response cannot establish delivery availability:
 the normalized status remains unknown. A user-required availability constraint

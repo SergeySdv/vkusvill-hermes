@@ -5,7 +5,7 @@ import os
 import re
 from datetime import timedelta
 from importlib.resources import files
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 import httpx
 from jsonschema import Draft202012Validator
@@ -134,22 +134,34 @@ def require_schema(actual: dict, reviewed: dict) -> None:
         raise VVError(Code.SCHEMA_CHANGED, "MCP schema differs from the reviewed snapshot.")
 
 
+# The mobile basket marker is a bare flag. Query parsers can silently
+# discard it, empty fields, or duplicate keys. Match the complete wire URL.
+_CART_ORIGIN = re.compile(r"https://(?:www\.)?vkusvill\.ru(?=[/?])", re.ASCII | re.I)
+_CART_TARGET = re.compile(r"(?:/?\?share_basket=[0-9]+|/mobile/?\?basket&share=[A-Za-z0-9_-]+)")
+
+
 def valid_link(value) -> str:
-    if not isinstance(value, str):
-        raise VVError(Code.SCHEMA_CHANGED, "Provider did not return a cart link.")
-    parsed = urlsplit(value)
-    identifiers = parse_qs(parsed.query).get("share_basket", [])
-    if (
-        parsed.scheme != "https"
-        or parsed.netloc not in ("vkusvill.ru", "www.vkusvill.ru")
-        or parsed.path not in ("", "/")
-        or parsed.fragment
-        or len(identifiers) != 1
-        or not identifiers[0].isdigit()
-        or len(parse_qs(parsed.query)) != 1
-    ):
-        raise VVError(Code.SCHEMA_CHANGED, "Provider cart URL has an unexpected origin or format.")
+    if not isinstance(value, str) or not 1 <= len(value) <= 2000:
+        raise VVError(Code.SCHEMA_CHANGED, "Missing or invalid cart link.")
+    origin = _CART_ORIGIN.match(value)
+    if not origin:
+        raise VVError(Code.SCHEMA_CHANGED, "Unexpected cart link origin.")
+    if not _CART_TARGET.fullmatch(value, origin.end()):
+        raise VVError(Code.SCHEMA_CHANGED, "Unexpected cart link path or parameters.")
     return value
+
+
+def cart_response_link(data: dict) -> str:
+    # Provider call already returned. An unusable result must never invite a retry.
+    link, url = data.get("link"), data.get("url")
+    if link is not None and url is not None and link != url:
+        reason = "Conflicting cart link fields."
+    else:
+        try:
+            return valid_link(link if link is not None else url)
+        except VVError as error:
+            reason = error.message
+    raise VVError(Code.OUTCOME_UNKNOWN, f"{reason} Cart may exist. Do not retry.")
 
 
 def leaves(error: Exception) -> list[Exception]:
@@ -415,4 +427,4 @@ class MCPProvider:
             raise VVError(Code.REVIEW_REQUIRED, "Legacy cart identifiers require check --refresh.")
         arguments = {"products": [{"id": item.id, "q": float(item.q)} for item in payload.products]}
         data = self.batch([(TOOLS["link"], arguments)])[0]
-        return valid_link(data.get("link"))
+        return cart_response_link(data)

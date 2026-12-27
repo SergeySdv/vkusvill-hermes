@@ -110,6 +110,8 @@ def create_app(control: Path, journal: Path):
                 data = {"product_id": 101, "products": [product]}
             elif name == "vkusvill_cart_link_create":
                 data = {"link": "https://vkusvill.ru/?share_basket=0000000000"}
+                if configured.get("mobile_link"):
+                    data = {"link": "https://vkusvill.ru/mobile?basket&share=test-123"}
                 if configured.get("uncertain_link"):
                     data = {"link": "invalid synthetic response after mutation"}
             else:

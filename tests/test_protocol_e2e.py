@@ -157,10 +157,26 @@ def test_blocking_unknown(protocol, tmp_path, constraints):
     )
 
 
+def test_mobile_cart_link_roundtrip(protocol, tmp_path):
+    checked = prepare(protocol, tmp_path)
+    protocol["control"].write_text('{"mobile_link": true}')
+    result = link(protocol, checked)
+    assert result["ok"]
+    assert result["data"]["link"] == "https://vkusvill.ru/mobile?basket&share=test-123"
+    assert link(protocol, checked)["data"]["link"] == result["data"]["link"]
+    assert (
+        sum(e["name"] == "vkusvill_cart_link_create" for e in read_journal(protocol["journal"]))
+        == 1
+    )
+
+
 def test_uncertain_mutation_cannot_repeat(protocol, tmp_path):
     checked = prepare(protocol, tmp_path)
     protocol["control"].write_text('{"uncertain_link": true}')
-    assert link(protocol, checked)["error"]["code"] == "SCHEMA_CHANGED"
+    error = link(protocol, checked)["error"]
+    assert error["code"] == "OUTCOME_UNKNOWN"
+    assert not error["retryable"]
+    assert "invalid synthetic response" not in error["message"]
     assert link(protocol, checked)["error"]["code"] == "OUTCOME_UNKNOWN"
     assert (
         sum(
