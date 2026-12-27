@@ -213,3 +213,37 @@ def test_favorite_not_silently_empty(service, monkeypatch, data):
     with pytest.raises(VVError) as exc:
         service.provider.favorite()
     assert exc.value.code == Code.SCHEMA_CHANGED
+
+
+@pytest.mark.parametrize("required_mode", ["pickup", "delivery"])
+@pytest.mark.parametrize("first_stock", [0, 1, 2])
+def test_basket_with_pickup_interval(service, monkeypatch, first_stock, required_mode):
+    # Exact stock was not disclosed. Exercise shortages and sufficient pickup stock.
+    request = basket(required_fulfillment=required_mode, require_availability=True)
+    request.items.append(request.items[0].model_copy(update={"product_id": 102, "quantity": "1"}))
+    interval = dict(type="interval", start="14:00", end="15:00")
+
+    def read_cards(batch):
+        assert batch == [(TOOLS["get"], {"id": pid}) for pid in (101, 102)]
+        return [
+            card(qty, identifier=pid, fulfillment_type="pickup", slot=interval)
+            for pid, qty in [(101, first_stock), (102, 1)]
+        ]
+
+    service.provider.auth_context = "authenticated"
+    monkeypatch.setattr(service.provider, "batch", read_cards)
+    service.import_request("stock", request)
+    checked = service.check("stock", refresh=True)
+    report = checked.report
+    assert report.availability_context.fulfillment_type == "pickup"
+    assert report.checks["fulfillment"].status == ("pass" if required_mode == "pickup" else "fail")
+    assert report.checks["fulfillment"].blocking
+    assert report.checks["availability"].status == ("fail" if first_stock < 2 else "pass")
+    assert report.insufficient_product_ids == ([101] if first_stock < 2 else [])
+    if first_stock >= 2 and required_mode == "pickup":
+        service.validate_check(checked, checked.check_hash)
+        return
+    with pytest.raises(VVError) as exc:
+        service.link("stock", checked.check_hash)
+    assert exc.value.code == Code.CONSTRAINT_FAILED
+    assert service.store.show("stock").link_attempt == "none"
