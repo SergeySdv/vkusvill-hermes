@@ -5,9 +5,18 @@ import importlib.util
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
+
+
+def stored_baskets(state):
+    uri = (state / "baskets.sqlite3").as_uri() + "?mode=ro"
+    with sqlite3.connect(uri, uri=True) as connection:
+        return connection.execute(
+            "SELECT profile, name, body FROM baskets ORDER BY profile, name"
+        ).fetchall()
 
 
 def main():
@@ -84,6 +93,11 @@ def main():
             text=True,
         )
         original_basket = json.loads(original.stdout)["data"]
+        original_rows = stored_baskets(state)
+        assert original_rows
+        # A 0.4.0 draft had no fulfillment preference. Only the view gains this default.
+        assert "required_fulfillment" not in original_basket["request"]["constraints"]
+        original_basket["request"]["constraints"]["required_fulfillment"] = None
     first = pilot.install(Path("/bundle"), home)
     second = pilot.install(Path("/bundle"), home)
     assert first["ok"] and first["prior_skill"] and second["reused"]
@@ -118,6 +132,7 @@ def main():
             capture_output=True,
             text=True,
         )
+        assert stored_baskets(state) == original_rows
         assert json.loads(result.stdout)["data"] == original_basket
     (skill / "SKILL.md").write_text("tampered")
     try:
